@@ -1,4 +1,4 @@
-Jumlah data: 30 simulasi
-MAE: 8.434
-RMSE: 10.488
-Benchmark: 0.58*produktivitas + 0.42*kedisiplinan (simulasi, bukan label nyata).
+Jumlah data: 10
+MAE: 6.237
+RMSE: 7.222
+Benchmark: nilai_referensi_simulasi pada dataset (simulasi, bukan label nyata).

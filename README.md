@@ -14,7 +14,7 @@ Proyek Modul 3 Praktikum 11–16, menggunakan metode Mamdani.
 Produktivitas dan kedisiplinan masing-masing 0–100, set fuzzy rendah/sedang/tinggi. Output 0–100, Kurang/Cukup/Baik/Sangat Baik. Sembilan aturan, MIN, MAX, centroid diskret.
 
 ## Dataset
-30 baris simulasi. `nilai_referensi_simulasi` adalah benchmark buatan (0.58*produktivitas+0.42*kedisiplinan), bukan data kinerja nyata.
+10 karyawan dengan nama, divisi, produktivitas, kedisiplinan, dan tanggal. Data aplikasi dimuat dari `data/dataset_karyawan.csv`; `nilai_referensi_simulasi` adalah benchmark buatan, bukan data kinerja nyata.
 
 ## Catatan
 Parameter/rule asumsi akademik; gunakan KPI yang disetujui, data yang sah, dan review manusia untuk konteks nyata. File Modul 3 praktikum tidak berhasil diakses langsung; dokumentasi mengikuti topik yang tercantum pada README repositori.

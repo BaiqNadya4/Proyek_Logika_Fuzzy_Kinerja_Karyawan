@@ -12,6 +12,9 @@ from fuzzy_engine import (
     defuzz_5_methods, compare_all_methods, kategori
 )
 
+DATASET_PATH = Path(__file__).resolve().parents[1] / 'data' / 'dataset_karyawan.csv'
+DATASET_KARYAWAN = pd.read_csv(DATASET_PATH)
+
 # ── Page config ───────────────────────────────────────────────────────────────
 st.set_page_config(
     page_title='Sistem Informasi Kinerja Karyawan',
@@ -24,27 +27,21 @@ if 'produktivitas' not in st.session_state: st.session_state.produktivitas = 60
 if 'kedisiplinan'  not in st.session_state: st.session_state.kedisiplinan  = 65
 if 'last_saved_info' not in st.session_state: st.session_state.last_saved_info = None
 
-# ── Sample data (5 Data Uji Resmi Laporan + Data Tambahan) ────────────────────
-RAW = [
-    (1,  "Budi Santoso",   "IT",        25, 20, "26 Okt 2026"),
-    (2,  "Sari Dewi",      "HR",        45, 35, "26 Okt 2026"),
-    (3,  "Ahmad Fauzi",    "IT",        60, 65, "26 Okt 2026"),
-    (4,  "Rina Marlina",   "Finance",   80, 85, "26 Okt 2026"),
-    (5,  "Dodi Pratama",   "Marketing", 55, 45, "26 Okt 2026"),
-    (6,  "Maya Sari",      "HR",        90, 88, "25 Okt 2026"),
-    (7,  "Rudi Hartono",   "Finance",   30, 40, "24 Okt 2026"),
-    (8,  "Lina Susanti",   "Marketing", 70, 75, "23 Okt 2026"),
-    (9,  "Fajar Nugraha",  "IT",        50, 50, "22 Okt 2026"),
-    (10, "Dewi Kartika",   "HR",        85, 90, "21 Okt 2026"),
-]
-
-if 'karyawan_list' not in st.session_state or st.session_state.karyawan_list[0]['Nama'] != "Budi Santoso":
+# ── Data karyawan ─────────────────────────────────────────────────────────────
+if 'karyawan_list' not in st.session_state or not st.session_state.karyawan_list:
     k_init = []
-    for row in RAW:
-        r = evaluate(row[3], row[4])
-        k_init.append({"No":row[0],"Nama":row[1],"Divisi":row[2],
-                       "Produktivitas":row[3],"Kedisiplinan":row[4],
-                       "Nilai Fuzzy":r['score'],"Kategori":r['label'],"Tanggal":row[5]})
+    for no, row in enumerate(DATASET_KARYAWAN.itertuples(index=False), start=1):
+        r = evaluate(row.produktivitas, row.kedisiplinan)
+        k_init.append({
+            "No": no,
+            "Nama": row.nama,
+            "Divisi": row.divisi,
+            "Produktivitas": int(row.produktivitas),
+            "Kedisiplinan": int(row.kedisiplinan),
+            "Nilai Fuzzy": r['score'],
+            "Kategori": r['label'],
+            "Tanggal": row.tanggal,
+        })
     st.session_state.karyawan_list = k_init
 
 KARYAWAN = st.session_state.karyawan_list
@@ -285,6 +282,12 @@ st.markdown("""<style>
 }
 /* ─ Inputs ─ */
 .stTextInput input,.stSelectbox select{border-radius:10px!important}
+.stNumberInput input{
+    border-radius:10px!important;
+    text-align:center!important;
+    font-weight:700!important;
+    color:#1b2d4f!important;
+}
 /* ─ Search pill input ─ */
 div[data-testid="stTextInput"]:has(input[placeholder*="Cari nama karyawan"]) {
     margin-bottom: 0px !important;
@@ -335,23 +338,15 @@ input[type="range"]{accent-color:#4a7cf7}
 
 # ── Sidebar ───────────────────────────────────────────────────────────────────
 MENU = [
-    "🏠  Dashboard",
     "👥  Data Karyawan",
     "📋  Penilaian Kinerja",
-    "📊  Hasil Evaluasi",
     "⚙️  Perhitungan Fuzzy Logic",
-    "📄  Laporan Penilaian",
-    "🔧  Pengaturan",
 ]
 
 NAV_MAP = {
-    "dashboard": MENU[0],
-    "data_karyawan": MENU[1],
-    "penilaian": MENU[2],
-    "evaluasi": MENU[3],
-    "fuzzy": MENU[4],
-    "laporan": MENU[5],
-    "pengaturan": MENU[6],
+    "data_karyawan": MENU[0],
+    "penilaian": MENU[1],
+    "fuzzy": MENU[2],
 }
 
 if "nav" in st.query_params:
@@ -361,7 +356,7 @@ if "nav" in st.query_params:
         del st.query_params["nav"]
 
 if "current_page" not in st.session_state or st.session_state.current_page not in MENU:
-    st.session_state.current_page = MENU[0]
+    st.session_state.current_page = MENU[1]
 
 cur_idx = MENU.index(st.session_state.current_page)
 
@@ -391,12 +386,9 @@ with st.sidebar:
 
     page = st.session_state.current_page
 
-    st.markdown("---")
-    st.button("🚪  Logout", use_container_width=True)
-
 # ── Top bar ───────────────────────────────────────────────────────────────────
 def topbar():
-    c_search, c_space, c_notif, c_user = st.columns([5, 1.2, 1.3, 2.5])
+    c_search, c_space, c_user = st.columns([5, 3.5, 2.5])
     with c_search:
         search_query = st.text_input(
             "Cari karyawan",
@@ -404,16 +396,6 @@ def topbar():
             label_visibility="collapsed",
             key="global_search_input",
         )
-    with c_notif:
-        with st.popover("🔔 2", use_container_width=True):
-            st.markdown('<div style="font-weight:700;color:#1b2d4f;font-size:.95rem;margin-bottom:6px">🔔 Notifikasi Sistem (2)</div>', unsafe_allow_html=True)
-            st.markdown('<div style="font-size:.8rem;color:#64748b;margin-bottom:10px">Pemberitahuan evaluasi kinerja terbaru</div>', unsafe_allow_html=True)
-            st.error("⚠️ **Budi Santoso** mendapat nilai **15.53** *(Kinerja Buruk)*. Perlu program pembinaan kinerja.")
-            st.info("ℹ️ **Sari Dewi** mendapat nilai **39.17** *(Kinerja Buruk)*, berada di zona batas mendekati Cukup (40.00).")
-            st.success("✅ **5 Data Uji Resmi Laporan** telah aktif di sistem inferensi.")
-            if st.button("📋 Buka Data Karyawan", use_container_width=True, key="btn_notif_ke_data"):
-                st.session_state.current_page = MENU[1]
-                st.rerun()
 
     with c_user:
         with st.popover("👤 Admin ▾", use_container_width=True):
@@ -432,8 +414,6 @@ def topbar():
             if st.button("⚙️ Pengaturan Profil", use_container_width=True, key="pop_btn_pengaturan"):
                 st.session_state.current_page = MENU[6]
                 st.rerun()
-            if st.button("🚪 Keluar / Logout", use_container_width=True, key="pop_btn_logout"):
-                st.toast("Anda telah keluar dari akun.", icon="👋")
 
     if search_query and search_query.strip():
         q = search_query.strip().lower()
@@ -445,12 +425,6 @@ def topbar():
                     <div>
                         <span style="font-weight:600;color:#1b2d4f">{r['Nama']}</span>
                         <span style="color:#64748b;font-size:.78rem;margin-left:6px">({r['Divisi']})</span>
-                    </div>
-                    <div style="display:flex;align-items:center;gap:10px">
-                        <span style="color:#64748b;font-size:.8rem">Produktivitas: <strong>{r['Produktivitas']}</strong></span>
-                        <span style="color:#64748b;font-size:.8rem">Kedisiplinan: <strong>{r['Kedisiplinan']}</strong></span>
-                        <span style="color:#1b2d4f;font-weight:700">Skor: {r['Nilai Fuzzy']:.2f}</span>
-                        {badge(r['Kategori'])}
                     </div>
                 </div>"""
             st.markdown(f"""
@@ -508,7 +482,7 @@ TD = "padding:9px 14px"
 # ══════════════════════════════════════════════════════════════════════════════
 # PAGE: DASHBOARD
 # ══════════════════════════════════════════════════════════════════════════════
-if page == MENU[0]:
+if page == "__nonexistent_page__":
     topbar()
 
     # Welcome banner
@@ -634,9 +608,9 @@ if page == MENU[0]:
 # ══════════════════════════════════════════════════════════════════════════════
 # PAGE: DATA KARYAWAN
 # ══════════════════════════════════════════════════════════════════════════════
-elif page == MENU[1]:
+elif page == MENU[0]:
     search_q = topbar()
-    page_heading("👥 Data Karyawan", "Daftar seluruh karyawan dan hasil evaluasi kinerja")
+    page_heading("👥 Data Karyawan", "Daftar nama dan divisi karyawan")
 
     filtered_karyawan = KARYAWAN
     if search_q:
@@ -652,54 +626,92 @@ elif page == MENU[1]:
             <td style="{TD};color:#374151">{k['Divisi']}</td>
             <td style="{TD};text-align:center;color:#374151">{k['Produktivitas']}</td>
             <td style="{TD};text-align:center;color:#374151">{k['Kedisiplinan']}</td>
-            <td style="{TD};text-align:center;font-weight:700;color:#1b2d4f">{k['Nilai Fuzzy']:.2f}</td>
-            <td style="{TD}">{badge(k['Kategori'])}</td>
-            <td style="{TD};color:#94a3b8;font-size:.8rem">{k['Tanggal']}</td>
         </tr>"""
 
     thead = f'<div style="font-weight:700;font-size:.93rem">📋 Daftar Karyawan ({len(filtered_karyawan)} data)</div>'
     tbody = f"""<thead><tr style="border-bottom:1px solid #f1f5f9">
         <th style="{TH}">No</th><th style="{TH}">Nama</th><th style="{TH}">Divisi</th>
-        <th style="{TH};text-align:center">Produktivitas</th><th style="{TH};text-align:center">Kedisiplinan</th>
-        <th style="{TH};text-align:center">Nilai Fuzzy</th><th style="{TH}">Kategori</th>
-        <th style="{TH}">Tanggal</th>
+        <th style="{TH};text-align:center">Produktivitas</th>
+        <th style="{TH};text-align:center">Kedisiplinan</th>
     </tr></thead><tbody>{trows}</tbody>"""
     st.markdown(dark_table_wrap(thead, tbody), unsafe_allow_html=True)
-
-    # Distribution summary
-    st.markdown("<div style='margin-top:1rem'></div>", unsafe_allow_html=True)
-    c1, c2, c3, c4 = st.columns(4)
-    for col, lbl, num, bg, fg in [
-        (c1, "Total",       total,    '#dbeafe', '#2563eb'),
-        (c2, "Kinerja Baik",baik_n + sb_n,   '#dcfce7', '#16a34a'),
-        (c3, "Kinerja Cukup",cukup_n,'#fef3c7','#d97706'),
-        (c4, "Kinerja Buruk",buruk_n,'#fee2e2','#dc2626'),
-    ]:
-        with col:
-            st.markdown(f"""
-            <div style="background:white;border-radius:14px;padding:1rem 1.2rem;
-                        box-shadow:0 2px 8px rgba(0,0,0,.05);text-align:center">
-                <div style="font-size:2rem;font-weight:800;color:{fg}">{num}</div>
-                <div style="font-size:.82rem;color:#64748b;margin-top:.2rem">{lbl}</div>
-                <div style="background:{bg};border-radius:4px;height:4px;margin-top:.6rem"></div>
-            </div>""", unsafe_allow_html=True)
 
 # ══════════════════════════════════════════════════════════════════════════════
 # PAGE: PENILAIAN KINERJA
 # ══════════════════════════════════════════════════════════════════════════════
-elif page == MENU[2]:
+elif page == MENU[1]:
     topbar()
     page_heading("📋 Penilaian Kinerja", "Masukkan nilai karyawan untuk perhitungan fuzzy logic")
 
     col_inp, col_res = st.columns([4, 6])
 
     with col_inp:
-        st.markdown(card_wrap(card_header("⚙️","Parameter Input"), padding="1.3rem 1.3rem .3rem"),
-                    unsafe_allow_html=True)
-        nama   = st.text_input("👤 Nama Karyawan", placeholder="Masukkan nama karyawan", key="input_nama_karyawan")
-        divisi = st.selectbox("🏢 Divisi", ["IT","HR","Finance","Marketing","Operations"], key="input_divisi_karyawan")
-        p = st.slider("📈 Produktivitas", 0, 100, st.session_state.produktivitas, key="slider_prod")
-        d = st.slider("🕐 Kedisiplinan",  0, 100, st.session_state.kedisiplinan, key="slider_disc")
+        nama_options = [k["Nama"] for k in KARYAWAN]
+        nama = st.selectbox(
+            "👤 Nama Karyawan",
+            nama_options,
+            key="input_nama_karyawan",
+        )
+
+        nama_data = next(k for k in KARYAWAN if k["Nama"] == nama)
+
+        if st.session_state.get("selected_dataset_name") != nama:
+            st.session_state.selected_dataset_name = nama
+            st.session_state.produktivitas = int(nama_data["Produktivitas"])
+            st.session_state.kedisiplinan = int(nama_data["Kedisiplinan"])
+            st.session_state.slider_prod = int(nama_data["Produktivitas"])
+            st.session_state.slider_disc = int(nama_data["Kedisiplinan"])
+            st.session_state.input_divisi_karyawan = nama_data["Divisi"]
+            st.rerun()
+
+        divisi_options = list(dict.fromkeys(k["Divisi"] for k in KARYAWAN))
+        divisi = st.selectbox(
+            "🏢 Divisi",
+            divisi_options,
+            index=divisi_options.index(nama_data["Divisi"]),
+            key="input_divisi_karyawan",
+        )
+        st.markdown('<div style="color:#1b2d4f;font-size:.88rem;font-weight:600;margin:.7rem 0 .35rem">📈 Produktivitas</div>', unsafe_allow_html=True)
+        p_minus, p_value, p_plus = st.columns([1, 2, 1])
+        if p_minus.button("−", key="prod_minus", use_container_width=True):
+            st.session_state.produktivitas = max(0, int(st.session_state.produktivitas) - 1)
+            st.session_state.slider_prod = st.session_state.produktivitas
+            st.rerun()
+        p = p_value.number_input(
+            "Nilai produktivitas",
+            min_value=0,
+            max_value=100,
+            value=int(st.session_state.produktivitas),
+            step=1,
+            label_visibility="collapsed",
+            key="slider_prod",
+        )
+        if p_plus.button("+", key="prod_plus", use_container_width=True):
+            st.session_state.produktivitas = min(100, int(st.session_state.produktivitas) + 1)
+            st.session_state.slider_prod = st.session_state.produktivitas
+            st.rerun()
+        st.session_state.produktivitas = int(p)
+
+        st.markdown('<div style="color:#1b2d4f;font-size:.88rem;font-weight:600;margin:.7rem 0 .35rem">🕐 Kedisiplinan</div>', unsafe_allow_html=True)
+        d_minus, d_value, d_plus = st.columns([1, 2, 1])
+        if d_minus.button("−", key="disc_minus", use_container_width=True):
+            st.session_state.kedisiplinan = max(0, int(st.session_state.kedisiplinan) - 1)
+            st.session_state.slider_disc = st.session_state.kedisiplinan
+            st.rerun()
+        d = d_value.number_input(
+            "Nilai kedisiplinan",
+            min_value=0,
+            max_value=100,
+            value=int(st.session_state.kedisiplinan),
+            step=1,
+            label_visibility="collapsed",
+            key="slider_disc",
+        )
+        if d_plus.button("+", key="disc_plus", use_container_width=True):
+            st.session_state.kedisiplinan = min(100, int(st.session_state.kedisiplinan) + 1)
+            st.session_state.slider_disc = st.session_state.kedisiplinan
+            st.rerun()
+        st.session_state.kedisiplinan = int(d)
         
         btn_hitung = st.button("🔍 Hitung Kinerja", use_container_width=True, type="primary", key="btn_hitung_kinerja")
         if btn_hitung:
@@ -710,16 +722,30 @@ elif page == MENU[2]:
             
             import datetime
             tgl_now = datetime.datetime.now().strftime("%d %b %Y")
-            st.session_state.karyawan_list.insert(0, {
-                "No": len(st.session_state.karyawan_list) + 1,
-                "Nama": nama_val,
-                "Divisi": divisi,
-                "Produktivitas": p,
-                "Kedisiplinan": d,
-                "Nilai Fuzzy": calc['score'],
-                "Kategori": calc['label'],
-                "Tanggal": tgl_now
-            })
+            updated = False
+            for karyawan in st.session_state.karyawan_list:
+                if karyawan["Nama"] == nama_val:
+                    karyawan.update({
+                        "Divisi": divisi,
+                        "Produktivitas": p,
+                        "Kedisiplinan": d,
+                        "Nilai Fuzzy": calc['score'],
+                        "Kategori": calc['label'],
+                        "Tanggal": tgl_now,
+                    })
+                    updated = True
+                    break
+            if not updated:
+                st.session_state.karyawan_list.insert(0, {
+                    "No": len(st.session_state.karyawan_list) + 1,
+                    "Nama": nama_val,
+                    "Divisi": divisi,
+                    "Produktivitas": p,
+                    "Kedisiplinan": d,
+                    "Nilai Fuzzy": calc['score'],
+                    "Kategori": calc['label'],
+                    "Tanggal": tgl_now
+                })
             st.session_state.last_saved_info = {
                 "nama": nama_val,
                 "divisi": divisi,
@@ -777,6 +803,7 @@ elif page == MENU[2]:
             for i, rule in enumerate(result['active_rules']):
                 alt = "background:#f8fafc;" if i%2==0 else ""
                 rules_html += f"""<tr style="{alt}border-bottom:1px solid #f1f5f9">
+                    <td style="{TD};font-weight:700;color:#4a7cf7">{rule['Rule']}</td>
                     <td style="{TD};color:#374151">{rule['Produktivitas']}</td>
                     <td style="{TD};color:#374151">{rule['Kedisiplinan']}</td>
                     <td style="{TD};color:#374151">{rule['Output']}</td>
@@ -784,7 +811,7 @@ elif page == MENU[2]:
                 </tr>"""
             thead = '<div style="font-weight:700;font-size:.88rem">📋 Aturan yang Aktif</div>'
             tbody = f"""<thead><tr style="border-bottom:1px solid #f1f5f9">
-                <th style="{TH}">Produktivitas</th><th style="{TH}">Kedisiplinan</th>
+                <th style="{TH}">Kode</th><th style="{TH}">Produktivitas</th><th style="{TH}">Kedisiplinan</th>
                 <th style="{TH}">Output</th><th style="{TH}">Alpha (α)</th>
             </tr></thead><tbody>{rules_html}</tbody>"""
             st.markdown(dark_table_wrap(thead, tbody), unsafe_allow_html=True)
@@ -818,7 +845,7 @@ elif page == MENU[2]:
 # ══════════════════════════════════════════════════════════════════════════════
 # PAGE: HASIL EVALUASI
 # ══════════════════════════════════════════════════════════════════════════════
-elif page == MENU[3]:
+elif False:
     topbar()
     page_heading("📊 Hasil Evaluasi", "Detail hasil perhitungan fuzzy logic dan grafik agregasi")
 
@@ -883,7 +910,7 @@ elif page == MENU[3]:
 # ══════════════════════════════════════════════════════════════════════════════
 # PAGE: PERHITUNGAN FUZZY LOGIC
 # ══════════════════════════════════════════════════════════════════════════════
-elif page == MENU[4]:
+elif page == MENU[2]:
     topbar()
     page_heading("⚙️ Perhitungan Fuzzy Logic", "Fungsi keanggotaan dan basis aturan sistem inferensi Mamdani")
 
@@ -1033,7 +1060,7 @@ elif page == MENU[4]:
 # ══════════════════════════════════════════════════════════════════════════════
 # PAGE: LAPORAN PENILAIAN
 # ══════════════════════════════════════════════════════════════════════════════
-elif page == MENU[5]:
+elif False:
     topbar()
     page_heading("📄 Laporan Penilaian", "Evaluasi batch karyawan dari file CSV")
 
@@ -1123,7 +1150,7 @@ elif page == MENU[5]:
 # ══════════════════════════════════════════════════════════════════════════════
 # PAGE: PENGATURAN
 # ══════════════════════════════════════════════════════════════════════════════
-elif page == MENU[6]:
+elif False:
     topbar()
     page_heading("🔧 Pengaturan", "Konfigurasi sistem dan preferensi tampilan")
 

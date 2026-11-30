@@ -1,0 +1,31 @@
+id,nama,produktivitas,kedisiplinan,nilai_referensi_simulasi,nilai_fuzzy,kategori
+K001,Karyawan 01,34,28,31.48,25.48,Kurang
+K002,Karyawan 02,55,56,55.42,78.57,Baik
+K003,Karyawan 03,48,42,45.48,57.67,Cukup
+K004,Karyawan 04,33,94,58.62,55.78,Cukup
+K005,Karyawan 05,31,100,59.98,53.18,Cukup
+K006,Karyawan 06,74,29,55.1,51.67,Cukup
+K007,Karyawan 07,23,36,28.46,27.65,Kurang
+K008,Karyawan 08,47,54,49.94,69.56,Baik
+K009,Karyawan 09,84,28,60.48,51.67,Cukup
+K010,Karyawan 10,91,50,73.78,75.0,Baik
+K011,Karyawan 11,89,78,84.38,92.48,Sangat Baik
+K012,Karyawan 12,48,82,62.28,71.15,Baik
+K013,Karyawan 13,95,60,80.3,82.06,Baik
+K014,Karyawan 14,20,45,30.5,39.57,Kurang
+K015,Karyawan 15,74,68,71.48,89.69,Sangat Baik
+K016,Karyawan 16,55,44,50.38,66.05,Baik
+K017,Karyawan 17,47,68,55.82,69.63,Baik
+K018,Karyawan 18,33,36,34.26,31.49,Kurang
+K019,Karyawan 19,68,37,54.98,59.89,Cukup
+K020,Karyawan 20,65,69,66.68,86.3,Sangat Baik
+K021,Karyawan 21,97,58,80.62,80.59,Baik
+K022,Karyawan 22,25,83,49.36,51.67,Cukup
+K023,Karyawan 23,88,40,67.84,62.45,Cukup
+K024,Karyawan 24,68,35,54.14,57.97,Cukup
+K025,Karyawan 25,90,62,78.24,83.6,Baik
+K026,Karyawan 26,66,98,79.44,87.34,Sangat Baik
+K027,Karyawan 27,44,33,39.38,42.01,Kurang
+K028,Karyawan 28,25,54,37.18,51.72,Cukup
+K029,Karyawan 29,57,35,47.76,58.34,Cukup
+K030,Karyawan 30,49,37,43.96,56.76,Cukup

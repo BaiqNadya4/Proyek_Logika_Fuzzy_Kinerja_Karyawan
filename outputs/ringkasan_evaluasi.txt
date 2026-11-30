@@ -1,0 +1,4 @@
+Jumlah data: 30 simulasi
+MAE: 8.434
+RMSE: 10.488
+Benchmark: 0.58*produktivitas + 0.42*kedisiplinan (simulasi, bukan label nyata).

@@ -21,3 +21,4 @@ Thumbs.db
 .idea/
 *.swp
 *.log
+/outputs/riwayat_penilaian.sqlite3

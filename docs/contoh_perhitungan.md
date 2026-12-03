@@ -6,4 +6,4 @@ Kedisiplinan 75: μTinggi=1 dan label lainnya 0.
 
 Aturan aktif: Sedang AND Tinggi → Baik, α=min(0.50,1)=0.50. Tinggi AND Tinggi → Sangat Baik, α=min(0.50,1)=0.50. Kurva output dipotong pada α, agregasi MAX, centroid diskret.
 
-Nilai akhir engine = 82.06 (Baik).
+Nilai akhir engine = 82.06 (Sangat Baik).

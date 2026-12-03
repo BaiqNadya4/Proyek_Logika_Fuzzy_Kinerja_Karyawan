@@ -1,4 +1,5 @@
 import sys, io, base64
+from datetime import date
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 
@@ -11,9 +12,11 @@ from fuzzy_engine import (
     evaluate, OUT_X, OUT_MF, RULES, trapesium, segitiga,
     defuzz_5_methods, compare_all_methods, kategori
 )
+from evaluation_store import get_evaluations, save_evaluation
 
 DATASET_PATH = Path(__file__).resolve().parents[1] / 'data' / 'dataset_karyawan.csv'
 DATASET_KARYAWAN = pd.read_csv(DATASET_PATH)
+evaluation_history = get_evaluations()
 
 # ── Page config ───────────────────────────────────────────────────────────────
 st.set_page_config(
@@ -28,21 +31,27 @@ if 'kedisiplinan'  not in st.session_state: st.session_state.kedisiplinan  = 65
 if 'last_saved_info' not in st.session_state: st.session_state.last_saved_info = None
 
 # ── Data karyawan ─────────────────────────────────────────────────────────────
-if 'karyawan_list' not in st.session_state or not st.session_state.karyawan_list:
-    k_init = []
-    for no, row in enumerate(DATASET_KARYAWAN.itertuples(index=False), start=1):
-        r = evaluate(row.produktivitas, row.kedisiplinan)
-        k_init.append({
-            "No": no,
-            "Nama": row.nama,
-            "Divisi": row.divisi,
-            "Produktivitas": int(row.produktivitas),
-            "Kedisiplinan": int(row.kedisiplinan),
-            "Nilai Fuzzy": r['score'],
-            "Kategori": r['label'],
-            "Tanggal": row.tanggal,
-        })
-    st.session_state.karyawan_list = k_init
+latest_evaluation_by_name = {}
+for evaluation in evaluation_history:
+    latest_evaluation_by_name.setdefault(evaluation["employee_name"], evaluation)
+
+k_init = []
+for no, row in enumerate(DATASET_KARYAWAN.itertuples(index=False), start=1):
+    latest = latest_evaluation_by_name.get(row.nama)
+    productivity = latest["productivity"] if latest else int(row.produktivitas)
+    discipline = latest["discipline"] if latest else int(row.kedisiplinan)
+    result = evaluate(productivity, discipline)
+    k_init.append({
+        "No": no,
+        "Nama": row.nama,
+        "Divisi": row.divisi,
+        "Produktivitas": productivity,
+        "Kedisiplinan": discipline,
+        "Nilai Fuzzy": result['score'],
+        "Kategori": result['label'],
+        "Tanggal": date.fromisoformat(latest["evaluated_on"]).strftime("%d/%m/%Y") if latest else row.tanggal,
+    })
+st.session_state.karyawan_list = k_init
 
 KARYAWAN = st.session_state.karyawan_list
 
@@ -671,6 +680,12 @@ elif page == MENU[1]:
             index=divisi_options.index(nama_data["Divisi"]),
             key="input_divisi_karyawan",
         )
+        tanggal_penilaian = st.date_input(
+            "Tanggal penilaian",
+            value=date.today(),
+            key="tanggal_penilaian",
+        )
+        st.caption("Setiap penilaian ditambahkan ke riwayat, termasuk penilaian ulang pada bulan yang sama.")
         st.markdown('<div style="color:#1b2d4f;font-size:.88rem;font-weight:600;margin:.7rem 0 .35rem">📈 Produktivitas</div>', unsafe_allow_html=True)
         p_minus, p_value, p_plus = st.columns([1, 2, 1])
         if p_minus.button("−", key="prod_minus", use_container_width=True):
@@ -720,9 +735,19 @@ elif page == MENU[1]:
             calc = evaluate(p, d)
             nama_val = nama.strip() if nama and nama.strip() else f"Karyawan #{len(st.session_state.karyawan_list)+1}"
             
-            import datetime
-            tgl_now = datetime.datetime.now().strftime("%d %b %Y")
-            updated = False
+            tgl_penilaian = tanggal_penilaian.isoformat()
+            period_month = tanggal_penilaian.strftime("%Y-%m")
+            save_evaluation(
+                employee_name=nama_val,
+                division=divisi,
+                period_month=period_month,
+                evaluated_on=tgl_penilaian,
+                productivity=p,
+                discipline=d,
+                score=calc['score'],
+                category=calc['label'],
+            )
+            tgl_display = tanggal_penilaian.strftime("%d %b %Y")
             for karyawan in st.session_state.karyawan_list:
                 if karyawan["Nama"] == nama_val:
                     karyawan.update({
@@ -731,30 +756,19 @@ elif page == MENU[1]:
                         "Kedisiplinan": d,
                         "Nilai Fuzzy": calc['score'],
                         "Kategori": calc['label'],
-                        "Tanggal": tgl_now,
+                        "Tanggal": tgl_display,
                     })
-                    updated = True
                     break
-            if not updated:
-                st.session_state.karyawan_list.insert(0, {
-                    "No": len(st.session_state.karyawan_list) + 1,
-                    "Nama": nama_val,
-                    "Divisi": divisi,
-                    "Produktivitas": p,
-                    "Kedisiplinan": d,
-                    "Nilai Fuzzy": calc['score'],
-                    "Kategori": calc['label'],
-                    "Tanggal": tgl_now
-                })
             st.session_state.last_saved_info = {
                 "nama": nama_val,
                 "divisi": divisi,
                 "p": p,
                 "d": d,
                 "score": calc['score'],
-                "label": calc['label']
+                "label": calc['label'],
+                "period": period_month,
             }
-            st.toast(f"✅ Penilaian {nama_val} berhasil dihitung & disimpan!", icon="🎉")
+            st.toast(f"✅ Penilaian {nama_val} berhasil dihitung dan disimpan untuk {period_month}.", icon="🎉")
 
     result    = evaluate(p, d)
     gauge_b64 = fig2b64(gauge_fig(result['score']))
@@ -762,9 +776,9 @@ elif page == MENU[1]:
     fl_c      = cat_color(fl)
 
     with col_res:
-        if st.session_state.get('last_saved_info'):
+        if st.session_state.get('last_saved_info') and 'period' in st.session_state.last_saved_info:
             info = st.session_state.last_saved_info
-            st.success(f"🎉 **Hasil Dihitung & Disimpan!**\n\nNama: **{info['nama']}** ({info['divisi']}) | Nilai Fuzzy: **{info['score']:.2f}/100** | Kategori: **{info['label']}**")
+            st.success(f"🎉 **Hasil dihitung dan tersimpan untuk periode {info['period']}.**\n\nNama: **{info['nama']}** ({info['divisi']}) | Nilai Fuzzy: **{info['score']:.2f}/100** | Kategori: **{info['label']}**")
 
         st.markdown(f"""
         <div style="background:#1b2d4f;border-radius:16px;padding:1.4rem;color:white;margin-bottom:1rem">
@@ -819,13 +833,13 @@ elif page == MENU[1]:
         # Penjelasan dari mana nilai Produktivitas & Kedisiplinan diperoleh
         with st.expander("🔍 Rincian Perhitungan: Dari Mana Nilai Input Ini Didapatkan?", expanded=True):
             st.markdown(f"""
-            #### 📊 Indikator Penilaian & Rumus Perhitungan
+            #### 📊 Indikator Penilaian & Contoh Rumus
 
-            Nilai input **Produktivitas ({p})** dan **Kedisiplinan ({d})** diperoleh dari rekapitulasi indikator kinerja riil karyawan:
+            Pada versi demo ini, nilai **Produktivitas ({p})** dan **Kedisiplinan ({d})** dimasukkan secara manual pada skala 0–100. Data awal pada aplikasi adalah simulasi. Rumus berikut hanya contoh usulan untuk menghitung skor dari indikator mentah; aplikasi belum menghitungnya secara otomatis.
 
             ---
-            ##### 📈 1. Nilai Produktivitas = **{p}**
-            Dihitung dari akumulasi capaian kerja dan hasil tugas bulanan dengan pembobotan:
+            ##### 📈 1. Contoh usulan skor Produktivitas = **{p}**
+            Jika diterapkan pada data nyata, skor dapat dirancang dari capaian kerja dan hasil tugas dalam periode yang ditentukan:
             * **Realisasi Target Tugas / KPI (Bobot 50%)**: Persentase keberhasilan pencapaian target volume atau KPI divisi.
             * **Ketepatan Waktu / Deadline (Bobot 30%)**: Rasio penyelesaian tugas tepat waktu tanpa melewati batas deadline.
             * **Kualitas Mutu Kerja (Bobot 20%)**: Akurasi hasil kerja, kerapian, dan minimnya kesalahan / revisi kerja.
@@ -833,14 +847,38 @@ elif page == MENU[1]:
             $$\\text{{Skor Produktivitas}} = (50\\% \\times \\text{{Capaian KPI}}) + (30\\% \\times \\text{{Ketepatan Waktu}}) + (20\\% \\times \\text{{Kualitas Mutu}})$$
 
             ---
-            ##### 🕐 2. Nilai Kedisiplinan = **{d}**
-            Dihitung dari rekapitulasi absensi presensi dan kepatuhan jam kerja dengan pembobotan:
+            ##### 🕐 2. Contoh usulan skor Kedisiplinan = **{d}**
+            Jika diterapkan pada data nyata, skor dapat dirancang dari rekap kehadiran dan kepatuhan jam kerja:
             * **Persentase Kehadiran Kerja (Bobot 50%)**: Rasio hari hadir kerja dibandingkan total hari kerja efektif (mengurangi alpa / mangkir).
             * **Ketepatan Jam Masuk / Tidak Terlambat (Bobot 30%)**: Rasio kehadiran tepat waktu tanpa terlambat (berdasarkan log mesin fingerprint / presensi).
             * **Kepatuhan SOP & Tata Tertib (Bobot 20%)**: Kepatuhan terhadap jam istirahat, kelengkapan atribut, dan regulasi internal kantor.
 
             $$\\text{{Skor Kedisiplinan}} = (50\\% \\times \\text{{Kehadiran}}) + (30\\% \\times \\text{{Ketepatan Jam Masuk}}) + (20\\% \\times \\text{{Kepatuhan SOP}})$$
             """)
+
+    st.subheader("Riwayat Penilaian")
+    saved_evaluations = get_evaluations()
+    if saved_evaluations:
+        history_df = pd.DataFrame(saved_evaluations).rename(columns={
+            "employee_name": "Nama",
+            "division": "Divisi",
+            "period_month": "Periode",
+            "evaluated_on": "Tanggal",
+            "productivity": "Produktivitas",
+            "discipline": "Kedisiplinan",
+            "score": "Nilai Fuzzy",
+            "category": "Kategori",
+        })
+        st.dataframe(
+            history_df[[
+                "Periode", "Tanggal", "Nama", "Divisi", "Produktivitas",
+                "Kedisiplinan", "Nilai Fuzzy", "Kategori",
+            ]],
+            use_container_width=True,
+            hide_index=True,
+        )
+    else:
+        st.info("Belum ada penilaian yang disimpan.")
 
 # ══════════════════════════════════════════════════════════════════════════════
 # PAGE: HASIL EVALUASI
